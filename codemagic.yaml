@@ -1,1 +1,47 @@
+workflows:
+  unsigned-ios-ipa:
+    name: Build Unsigned iOS IPA
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Generate Xcode project with XcodeGen
+        script: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+      - name: Build unsigned archive and IPA
+        script: |
+          set -e
+          XCODEPROJ=$(find . -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+          echo "Using project: $XCODEPROJ"
+          SCHEME=$(xcodebuild -list -json -project "$XCODEPROJ" | python3 -c '
+          import sys, json
+          data = json.load(sys.stdin)
+          schemes = data.get("project", {}).get("schemes", [])
+          print(schemes[0] if schemes else "")
+          ')
+          echo "Using scheme: $SCHEME"
+
+          xcodebuild archive \
+            -project "$XCODEPROJ" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$CM_BUILD_DIR/build/QKeyboard.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+          APP_PATH=$(find "$CM_BUILD_DIR/build/QKeyboard.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
+          mkdir -p "$CM_BUILD_DIR/ipa_build/Payload"
+          cp -R "$APP_PATH" "$CM_BUILD_DIR/ipa_build/Payload/"
+
+          cd "$CM_BUILD_DIR/ipa_build"
+          zip -r -y "$CM_BUILD_DIR/QKeyboard-unsigned.ipa" Payload
+    artifacts:
+      - QKeyboard-unsigned.ipa
+      - build/QKeyboard.xcarchive/**
 
