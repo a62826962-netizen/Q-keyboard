@@ -1,0 +1,27 @@
+name: QKeyboard
+options:
+  bundleIdPrefix: com.qkeyboard
+targets:
+  QKeyboardApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: QKeyboardApp
+    settings:
+      base:
+        INFOPLIST_FILE: QKeyboardApp/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.qkeyboard.app
+    dependencies:
+      - target: QKeyboardExtension
+
+  QKeyboardExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: QKeyboardExtension
+    settings:
+      base:
+        INFOPLIST_FILE: QKeyboardExtension/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.qkeyboard.app.keyboard
