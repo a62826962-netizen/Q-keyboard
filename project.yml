@@ -14,7 +14,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.qkeyboard.app
     dependencies:
       - target: QKeyboardExtension
-
   QKeyboardExtension:
     type: app-extension
     platform: iOS
@@ -24,4 +23,4 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: QKeyboardExtension/Info.plist
-        PRODUCT_BUNDLE_IDENTIFIER: com.qkeyboard.app.keyboard
+        PRODUCT_BUNDLE_IDENTIFIER: com.qkeyboard.app.extension
