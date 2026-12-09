@@ -1,245 +1,230 @@
 import UIKit
 
-// Q-KEYBOARD — iOS Custom Keyboard Extension
-// Add this file to a Keyboard Extension target in Xcode.
-// This is the native keyboard foundation; the Godot app UI cannot be embedded
-// directly inside an iOS system keyboard.
-
 final class KeyboardViewController: UIInputViewController {
 
-    private enum Layout: String, CaseIterable {
+    private enum LayoutMode: String, CaseIterable {
         case kurdish = "کوردی"
-        case english = "English"
-        case arabic = "العربية"
+        case english = "EN"
+        case arabic = "عربی"
         case persian = "فارسی"
     }
 
-    private var layout: Layout = .kurdish
-    private var isShifted = false
+    private var currentMode: LayoutMode = .kurdish
     private var isNumbers = false
-    private var isSymbols = false
 
-    private let root = UIStackView()
-    private let toolbar = UIStackView()
-    private let keyArea = UIStackView()
-    private let suggestionLabel = UILabel()
+    private let rootStack = UIStackView()
+    private let topBarStack = UIStackView()
+    private let keysContainerStack = UIStackView()
 
-    private let backgroundColorValue = UIColor(red: 0.12, green: 0.13, blue: 0.15, alpha: 1)
-    private let keyColor = UIColor(red: 0.23, green: 0.24, blue: 0.27, alpha: 1)
-    private let specialColor = UIColor(red: 0.17, green: 0.18, blue: 0.21, alpha: 1)
-    private let keyTextColor = UIColor.white
+    private let kurdishRows: [[String]] = [
+        ["ق", "و", "ە", "ر", "ت", "ی", "ئ", "ۆ", "پ"],
+        ["ا", "س", "د", "ف", "گ", "ه", "ژ", "ک", "ل"],
+        ["ز", "خ", "ج", "چ", "ب", "ن", "م", "ڵ", "ڕ"]
+    ]
 
-    private let englishRows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
-    private let kurdishRows = ["جحخھعغفڤقپچ", "گکمنتالبیسش", "دۆزوەڵێرڕئ"]
-    private let arabicRows = ["ضصثقفغعهخحج", "شسيبلاتنمكط", "ئءؤرىةوزظ"]
-    private let persianRows = ["ضصثقفغعهخحج", "شسيبلاتنمکگ", "ئءؤرىةوزظ"]
+    private let englishRows: [[String]] = [
+        ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+        ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+        ["z", "x", "c", "v", "b", "n", "m"]
+    ]
+
+    private let arabicRows: [[String]] = [
+        ["ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"],
+        ["ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"],
+        ["ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ", "د"]
+    ]
+
+    private let persianRows: [[String]] = [
+        ["ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "چ"],
+        ["ش", "س", "ی", "ب", "ل", "ا", "ت", "ن", "م", "ک", "گ"],
+        ["ظ", "ط", "ز", "ر", "ذ", "د", "پ", "و", "ژ", "ک"]
+    ]
+
+    private let numberRows: [[String]] = [
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+        ["-", "/", ":", ";", "(", ")", "$", "&", "@", "\""],
+        [".", ",", "?", "!", "'", "؛", "؟", "،", "+"]
+    ]
+
+    private let bgColor = UIColor(red: 0.10, green: 0.08, blue: 0.16, alpha: 1.0)
+    private let keyColor = UIColor(red: 0.22, green: 0.19, blue: 0.32, alpha: 1.0)
+    private let specialKeyColor = UIColor(red: 0.16, green: 0.14, blue: 0.25, alpha: 1.0)
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = backgroundColorValue
-        buildKeyboard()
+        view.backgroundColor = bgColor
+        setupLayout()
+        rebuildKeyboard()
     }
 
-    override func viewWillLayoutSubviews() {
-        super.viewWillLayoutSubviews()
-        // Keep the keyboard compact enough for the iPhone keyboard area.
-        preferredContentSize = CGSize(width: view.bounds.width, height: 270)
-    }
+    private func setupLayout() {
+        rootStack.axis = .vertical
+        rootStack.spacing = 6
+        rootStack.translatesAutoresizingMaskIntoConstraints = false
 
-    private func buildKeyboard() {
-        root.axis = .vertical
-        root.spacing = 8
-        root.translatesAutoresizingMaskIntoConstraints = false
-        root.isLayoutMarginsRelativeArrangement = true
-        root.layoutMargins = UIEdgeInsets(top: 8, left: 4, bottom: 8, right: 4)
-        view.addSubview(root)
+        topBarStack.axis = .horizontal
+        topBarStack.spacing = 6
+        topBarStack.distribution = .fillEqually
+        topBarStack.translatesAutoresizingMaskIntoConstraints = false
+        topBarStack.heightAnchor.constraint(equalToConstant: 32).isActive = true
+
+        keysContainerStack.axis = .vertical
+        keysContainerStack.spacing = 6
+        keysContainerStack.distribution = .fillEqually
+        keysContainerStack.translatesAutoresizingMaskIntoConstraints = false
+
+        for mode in LayoutMode.allCases {
+            let btn = UIButton(type: .system)
+            btn.setTitle(mode.rawValue, for: .normal)
+            btn.setTitleColor(.white, for: .normal)
+            btn.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+            btn.backgroundColor = specialKeyColor
+            btn.layer.cornerRadius = 6
+            btn.addTarget(self, action: #selector(selectLayout(_:)), for: .touchUpInside)
+            topBarStack.addArrangedSubview(btn)
+        }
+
+        rootStack.addArrangedSubview(topBarStack)
+        rootStack.addArrangedSubview(keysContainerStack)
+
+        view.addSubview(rootStack)
 
         NSLayoutConstraint.activate([
-            root.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            root.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            root.topAnchor.constraint(equalTo: view.topAnchor),
-            root.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            rootStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
+            rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6),
+            rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
+            rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
+            keysContainerStack.heightAnchor.constraint(greaterThanOrEqualToConstant: 185)
         ])
-
-        buildToolbar()
-        buildSuggestionRow()
-        buildKeys()
     }
 
-    private func buildToolbar() {
-        toolbar.axis = .horizontal
-        toolbar.distribution = .fillEqually
-        toolbar.spacing = 6
-        let items: [(String, Selector)] = [
-            ("🌐", #selector(nextLanguage)),
-            ("⇄", #selector(translateUnavailable)),
-            ("⌫", #selector(deleteBackward)),
-            ("⋯", #selector(showMoreInfo))
-        ]
+    @objc private func selectLayout(_ sender: UIButton) {
+        guard let title = sender.currentTitle,
+              let mode = LayoutMode.allCases.first(where: { $0.rawValue == title }) else { return }
+        currentMode = mode
+        isNumbers = false
+        rebuildKeyboard()
+    }
 
-        for (title, action) in items {
-            let button = makeButton(title: title, color: specialColor, fontSize: 18)
-            button.addTarget(self, action: action, for: .touchUpInside)
-            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
-            toolbar.addArrangedSubview(button)
+    @objc private func toggleNumbers() {
+        isNumbers.toggle()
+        rebuildKeyboard()
+    }
+
+    private func currentRows() -> [[String]] {
+        if isNumbers {
+            return numberRows
         }
-        root.addArrangedSubview(toolbar)
+        switch currentMode {
+        case .kurdish:
+            return kurdishRows
+        case .english:
+            return englishRows
+        case .arabic:
+            return arabicRows
+        case .persian:
+            return persianRows
+        }
     }
 
-    private func buildSuggestionRow() {
-        suggestionLabel.text = "Q-KEYBOARD"
-        suggestionLabel.textColor = UIColor(white: 0.78, alpha: 1)
-        suggestionLabel.font = .systemFont(ofSize: 13, weight: .semibold)
-        suggestionLabel.textAlignment = .center
-        suggestionLabel.heightAnchor.constraint(equalToConstant: 20).isActive = true
-        root.addArrangedSubview(suggestionLabel)
-    }
-
-    private func buildKeys() {
-        keyArea.axis = .vertical
-        keyArea.spacing = 8
-        keyArea.distribution = .fillEqually
-        root.addArrangedSubview(keyArea)
-        keyArea.heightAnchor.constraint(equalToConstant: 164).isActive = true
-        refreshKeys()
-    }
-
-    private func refreshKeys() {
-        keyArea.arrangedSubviews.forEach {
-            keyArea.removeArrangedSubview($0)
-            $0.removeFromSuperview()
+    private func rebuildKeyboard() {
+        for subview in keysContainerStack.arrangedSubviews {
+            keysContainerStack.removeArrangedSubview(subview)
+            subview.removeFromSuperview()
         }
 
-        let rows = currentRows()
-        for (index, rowText) in rows.enumerated() {
-            let row = UIStackView()
-            row.axis = .horizontal
-            row.spacing = 4
-            row.distribution = .fillEqually
+        for rowChars in currentRows() {
+            let rowStack = UIStackView()
+            rowStack.axis = .horizontal
+            rowStack.spacing = 4
+            rowStack.distribution = .fillEqually
 
-            if index == 2 {
-                let shift = makeButton(title: "⇧", color: specialColor, fontSize: 18)
-                shift.addTarget(self, action: #selector(toggleShift), for: .touchUpInside)
-                row.addArrangedSubview(shift)
+            for ch in rowChars {
+                let btn = UIButton(type: .system)
+                btn.setTitle(ch, for: .normal)
+                btn.setTitleColor(.white, for: .normal)
+                btn.titleLabel?.font = .systemFont(ofSize: 18, weight: .medium)
+                btn.backgroundColor = keyColor
+                btn.layer.cornerRadius = 5
+                btn.addTarget(self, action: #selector(insertCharacter(_:)), for: .touchUpInside)
+                rowStack.addArrangedSubview(btn)
             }
-
-            for character in rowText {
-                let value = isShifted ? String(character).uppercased() : String(character)
-                let key = makeButton(title: value, color: keyColor, fontSize: 20)
-                key.addTarget(self, action: #selector(insertKey(_:)), for: .touchUpInside)
-                row.addArrangedSubview(key)
-            }
-
-            if index == 2 {
-                let delete = makeButton(title: "⌫", color: specialColor, fontSize: 18)
-                delete.addTarget(self, action: #selector(deleteBackward), for: .touchUpInside)
-                row.addArrangedSubview(delete)
-            }
-            keyArea.addArrangedSubview(row)
+            keysContainerStack.addArrangedSubview(rowStack)
         }
 
+        keysContainerStack.addArrangedSubview(makeBottomRow())
+    }
+
+    private func makeBottomRow() -> UIStackView {
         let bottom = UIStackView()
         bottom.axis = .horizontal
-        bottom.spacing = 4
-        bottom.distribution = .fillProportionally
+        bottom.spacing = 5
+        bottom.distribution = .fill
 
-        let number = makeButton(title: isNumbers ? "ABC" : "١٢٣", color: specialColor, fontSize: 15)
-        number.addTarget(self, action: #selector(toggleNumbers), for: .touchUpInside)
-        bottom.addArrangedSubview(number)
+        let numBtn = UIButton(type: .system)
+        numBtn.setTitle(isNumbers ? "ABC" : "١٢٣", for: .normal)
+        numBtn.setTitleColor(.white, for: .normal)
+        numBtn.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        numBtn.backgroundColor = specialKeyColor
+        numBtn.layer.cornerRadius = 5
+        numBtn.addTarget(self, action: #selector(toggleNumbers), for: .touchUpInside)
+        numBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
 
-        let globe = makeButton(title: "🌐", color: specialColor, fontSize: 17)
-        globe.addTarget(self, action: #selector(handleGlobe), for: .touchUpInside)
-        bottom.addArrangedSubview(globe)
+        let globeBtn = UIButton(type: .system)
+        globeBtn.setImage(UIImage(systemName: "globe"), for: .normal)
+        globeBtn.tintColor = .white
+        globeBtn.backgroundColor = specialKeyColor
+        globeBtn.layer.cornerRadius = 5
+        globeBtn.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
+        globeBtn.widthAnchor.constraint(equalToConstant: 42).isActive = true
 
-        let spaceTitle = layout == .english ? "English" : "بۆشایی"
-        let space = makeButton(title: spaceTitle, color: keyColor, fontSize: 14)
-        space.addTarget(self, action: #selector(insertSpace), for: .touchUpInside)
-        bottom.addArrangedSubview(space)
+        let spaceBtn = UIButton(type: .system)
+        spaceBtn.setTitle(currentMode.rawValue, for: .normal)
+        spaceBtn.setTitleColor(.white, for: .normal)
+        spaceBtn.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        spaceBtn.backgroundColor = keyColor
+        spaceBtn.layer.cornerRadius = 5
+        spaceBtn.addTarget(self, action: #selector(insertSpace), for: .touchUpInside)
 
-        let enter = makeButton(title: "↵", color: specialColor, fontSize: 18)
-        enter.addTarget(self, action: #selector(insertReturn), for: .touchUpInside)
-        bottom.addArrangedSubview(enter)
+        let deleteBtn = UIButton(type: .system)
+        deleteBtn.setImage(UIImage(systemName: "delete.left"), for: .normal)
+        deleteBtn.tintColor = .white
+        deleteBtn.backgroundColor = specialKeyColor
+        deleteBtn.layer.cornerRadius = 5
+        deleteBtn.addTarget(self, action: #selector(deleteBackwardKey), for: .touchUpInside)
+        deleteBtn.widthAnchor.constraint(equalToConstant: 48).isActive = true
 
-        keyArea.addArrangedSubview(bottom)
+        let returnBtn = UIButton(type: .system)
+        returnBtn.setImage(UIImage(systemName: "return"), for: .normal)
+        returnBtn.tintColor = .white
+        returnBtn.backgroundColor = UIColor(red: 0.48, green: 0.22, blue: 0.85, alpha: 1.0)
+        returnBtn.layer.cornerRadius = 5
+        returnBtn.addTarget(self, action: #selector(insertReturn), for: .touchUpInside)
+        returnBtn.widthAnchor.constraint(equalToConstant: 52).isActive = true
+
+        bottom.addArrangedSubview(numBtn)
+        bottom.addArrangedSubview(globeBtn)
+        bottom.addArrangedSubview(spaceBtn)
+        bottom.addArrangedSubview(deleteBtn)
+        bottom.addArrangedSubview(returnBtn)
+
+        return bottom
     }
 
-    private func currentRows() -> [String] {
-        if isNumbers {
-            return isSymbols
-                ? ["!@#$%^&*()", "[]{}<>+=-", ".,?/;:'\""]
-                : ["1234567890", "@#$%&*-+()", ".,!?/:"]
-        }
-        switch layout {
-        case .english: return englishRows
-        case .kurdish: return kurdishRows
-        case .arabic: return arabicRows
-        case .persian: return persianRows
-        }
-    }
-
-    private func makeButton(title: String, color: UIColor, fontSize: CGFloat) -> UIButton {
-        let button = UIButton(type: .system)
-        button.setTitle(title, for: .normal)
-        button.setTitleColor(keyTextColor, for: .normal)
-        button.titleLabel?.font = .systemFont(ofSize: fontSize, weight: .medium)
-        button.backgroundColor = color
-        button.layer.cornerRadius = 6
-        button.layer.masksToBounds = true
-        return button
-    }
-
-    @objc private func insertKey(_ sender: UIButton) {
-        guard let value = sender.title(for: .normal) else { return }
-        textDocumentProxy.insertText(value)
-        if isShifted {
-            isShifted = false
-            refreshKeys()
-        }
-    }
-
-    @objc private func deleteBackward() {
-        textDocumentProxy.deleteBackward()
+    @objc private func insertCharacter(_ sender: UIButton) {
+        guard let text = sender.currentTitle else { return }
+        textDocumentProxy.insertText(text)
     }
 
     @objc private func insertSpace() {
         textDocumentProxy.insertText(" ")
     }
 
+    @objc private func deleteBackwardKey() {
+        textDocumentProxy.deleteBackward()
+    }
+
     @objc private func insertReturn() {
         textDocumentProxy.insertText("\n")
-    }
-
-    @objc private func toggleShift() {
-        isShifted.toggle()
-        refreshKeys()
-    }
-
-    @objc private func toggleNumbers() {
-        isNumbers.toggle()
-        isSymbols = false
-        refreshKeys()
-    }
-
-    @objc private func handleGlobe() {
-        advanceToNextInputMode()
-    }
-
-    @objc private func nextLanguage() {
-        let all = Layout.allCases
-        let next = (all.firstIndex(of: layout)! + 1) % all.count
-        layout = all[next]
-        isNumbers = false
-        refreshKeys()
-        suggestionLabel.text = "Q-KEYBOARD • \(layout.rawValue)"
-    }
-
-    @objc private func translateUnavailable() {
-        // Translation needs a separate, privacy-conscious network implementation.
-        // A keyboard extension cannot automatically translate arbitrary app text.
-        suggestionLabel.text = "وەرگێڕان: پێویستی بە پەڕەپێدانی زیادە هەیە"
-    }
-
-    @objc private func showMoreInfo() {
-        suggestionLabel.text = "Q-KEYBOARD • \(layout.rawValue)"
     }
 }
